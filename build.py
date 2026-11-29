@@ -30,6 +30,7 @@ import zipfile
 from pathlib import Path
 
 LAUNCHER_REPO = "storytold/craft-launcher"
+HOSTED_CATALOG_URL = "https://getartcraft.com/launcher-catalog.toml"
 ASSETS_REPO = "storytold/craft-launcher-assets"
 SHOTS_REV = "v1"
 HERE = Path(__file__).resolve().parent
@@ -82,13 +83,22 @@ def parse_catalog_toml(src: str) -> list[dict]:
 
 
 def fetch_catalog(tag: str) -> list[dict]:
-    """The app list at `tag`: catalog.toml (v0.19+), else the older SUITE array in catalog.rs."""
+    """The app list at `tag`: catalog.toml (v0.19 to v0.20.3), else the hosted catalog the launcher's
+    build script fetches since v0.20.4, else the older SUITE array in catalog.rs (before v0.19)."""
     base = f"https://raw.githubusercontent.com/{LAUNCHER_REPO}/{tag}/crates/core"
     try:
         return parse_catalog_toml(get(f"{base}/catalog.toml").decode())
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
+    build_rs = b""
+    try:
+        build_rs = get(f"{base}/build.rs")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+    if HOSTED_CATALOG_URL.encode() in build_rs:
+        return parse_catalog_toml(get(HOSTED_CATALOG_URL).decode())
     return parse_catalog(get(f"{base}/src/catalog.rs").decode())
 
 
